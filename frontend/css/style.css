@@ -1053,6 +1053,7 @@ input, textarea, select { font-family: inherit; }
 
 .report-status {
   display: inline-flex;
+  max-width: 100%;
   background: #fff;
   color: var(--dark-600);
   border: 1px solid var(--yellow-200);
@@ -1452,6 +1453,29 @@ input, textarea, select { font-family: inherit; }
   background-position: right 14px center;
   padding-right: 36px;
 }
+
+.research-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--yellow-200);
+  border-radius: var(--radius-sm);
+  background: var(--yellow-50);
+  color: var(--dark-700);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.research-consent input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin-top: 2px;
+  accent-color: var(--yellow-500);
+}
+
+.research-consent strong { color: var(--red-400); }
 
 /* File Upload ── */
 .file-upload-area {

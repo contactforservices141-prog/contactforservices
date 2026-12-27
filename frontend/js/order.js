@@ -5,16 +5,16 @@
 // ── Pricing Table ─────────────────────────────────────────────────────────────
 // Keys MUST match the option values in order.html exactly (case-sensitive)
 const PRICES = {
-  'Reports':             { '2day': 150, '1day': 200, 'halfday': 250, '1hour': 300, '30min': 350 },
+  'Reports':             { flat: 30 },
   'PPT':                 { '2day': 100, '1day': 150, 'halfday': 200, '1hour': 250, '30min': 300 },
   'Abstract':            { flat: 59 },
   'ECE Projects':        { basic: 300, medium: 450, complex: 600 },
   'Plagiarism Checking': { flat: 20 },
 };
 
-const FLAT_SERVICES       = ['Abstract', 'Plagiarism Checking'];
+const FLAT_SERVICES       = ['Reports', 'Abstract', 'Plagiarism Checking'];
 const COMPLEXITY_SERVICES = ['ECE Projects'];
-const TIMED_SERVICES      = ['Reports', 'PPT'];
+const TIMED_SERVICES      = ['PPT'];
 
 // ── Safe DOM refs (guard against null) ────────────────────────────────────────
 function el(id) {
@@ -40,6 +40,9 @@ const toast            = el('toast');
 const toastTitle       = el('toastTitle');
 const toastMsg         = el('toastMsg');
 const toastIcon        = el('toastIcon');
+const researchConsentGroup = el('researchConsentGroup');
+const researchConsent = el('fieldResearchConsent');
+const uploadHint = el('uploadHint');
 
 // ── Navbar hamburger ──────────────────────────────────────────────────────────
 const hamburgerBtn = el('hamburgerBtn');
@@ -57,10 +60,18 @@ function handleServiceChange(service) {
   const isFlat       = FLAT_SERVICES.includes(service);
   const isComplexity = COMPLEXITY_SERVICES.includes(service);
   const isTimed      = TIMED_SERVICES.includes(service);
+  const isReport     = service === 'Reports';
 
   // Show/hide correct dropdowns
   if (deliveryGroup)   deliveryGroup.style.display   = isTimed ? '' : 'none';
   if (complexityGroup) complexityGroup.style.display = isComplexity ? '' : 'none';
+  if (researchConsentGroup) researchConsentGroup.style.display = isReport ? '' : 'none';
+  if (researchConsent) researchConsent.required = isReport;
+  if (uploadHint) {
+    uploadHint.textContent = isReport
+      ? 'PDF or DOCX only — max 10MB per file and 4MB total • Up to 10 files'
+      : 'PDF, DOC, PPT, ZIP, images — max 10MB per file • Up to 10 files';
+  }
 
   // Fix name attrs so only the active one gets submitted
   if (isTimed) {
@@ -101,7 +112,7 @@ function updatePrice() {
 
   if (FLAT_SERVICES.includes(service)) {
     priceValue.textContent = `₹${table.flat}`;
-    priceNote.textContent  = 'Fixed flat rate';
+    priceNote.textContent  = service === 'Reports' ? 'Web research and report generation · flat rate' : 'Fixed flat rate';
 
   } else if (COMPLEXITY_SERVICES.includes(service)) {
     if (complexity && table[complexity] !== undefined) {
@@ -171,10 +182,31 @@ if (fileUploadArea) {
 }
 
 function handleFiles(newFiles) {
-  newFiles.forEach(file => {
-    const exists = selectedFiles.some(f => f.name === file.name && f.size === file.size);
-    if (!exists) selectedFiles.push(file);
+  const reportOrder = serviceSelect?.value === 'Reports';
+  const acceptedFiles = reportOrder
+    ? newFiles.filter((file) => /\.(pdf|docx)$/i.test(file.name))
+    : newFiles;
+
+  if (reportOrder && acceptedFiles.length !== newFiles.length) {
+    showToast('error', 'Unsupported Report File', 'Reports accept PDF and DOCX files only.');
+  }
+
+  const candidates = [...selectedFiles];
+  acceptedFiles.forEach(file => {
+    const exists = candidates.some(f => f.name === file.name && f.size === file.size);
+    if (!exists) candidates.push(file);
   });
+
+  if (candidates.length > 10) {
+    showToast('error', 'Too Many Files', 'You can attach up to 10 files per order.');
+    return;
+  }
+
+  if (reportOrder && candidates.reduce((total, file) => total + file.size, 0) > 4 * 1024 * 1024) {
+    showToast('error', 'Files Exceed Limit', 'Report reference files must be 4 MB or smaller in total.');
+    return;
+  }
+  selectedFiles = candidates;
   renderFileList();
 }
 
@@ -196,12 +228,21 @@ function renderFileList() {
   selectedFiles.forEach((file, index) => {
     const item = document.createElement('div');
     item.className = 'file-item';
-    item.innerHTML = `
-      <span>${getFileIcon(file.name)}</span>
-      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${file.name}</span>
-      <span>${formatBytes(file.size)}</span>
-      <button type="button" onclick="removeFile(${index})" style="background:none;border:none;cursor:pointer;color:var(--red-400);font-size:16px;padding:0 4px;line-height:1;" title="Remove file" aria-label="Remove ${file.name}">×</button>
-    `;
+    const icon = document.createElement('span');
+    icon.textContent = getFileIcon(file.name);
+    const name = document.createElement('span');
+    name.textContent = file.name;
+    name.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    const size = document.createElement('span');
+    size.textContent = formatBytes(file.size);
+    const removeButton = document.createElement('button');
+    removeButton.type = 'button';
+    removeButton.textContent = '×';
+    removeButton.title = 'Remove file';
+    removeButton.setAttribute('aria-label', `Remove ${file.name}`);
+    removeButton.style.cssText = 'background:none;border:none;cursor:pointer;color:var(--red-400);font-size:16px;padding:0 4px;line-height:1;';
+    removeButton.addEventListener('click', () => window.removeFile(index));
+    item.append(icon, name, size, removeButton);
     fileList.appendChild(item);
   });
 }
@@ -228,6 +269,13 @@ function validateForm() {
   if (COMPLEXITY_SERVICES.includes(service) && !complexitySelect?.value) return 'Please select a complexity level.';
   if (!topic)                                                          return 'Please enter the topic/title.';
   if (!desc)                                                           return 'Please describe your requirements.';
+  if (service === 'Reports' && !researchConsent?.checked) return 'Please agree to the report research and AI-processing notice.';
+  if (service === 'Reports' && selectedFiles.some((file) => !/\.(pdf|docx)$/i.test(file.name))) {
+    return 'Report references must be PDF or DOCX files.';
+  }
+  if (service === 'Reports' && selectedFiles.reduce((total, file) => total + file.size, 0) > 4 * 1024 * 1024) {
+    return 'Report reference files must be 4 MB or smaller in total.';
+  }
 
   return null;
 }
@@ -252,6 +300,9 @@ if (orderForm) {
     formData.append('deliveryTime', (deliverySelect?.value || complexitySelect?.value || 'flat'));
     formData.append('topic',        (el('fieldTopic')        || {}).value?.trim());
     formData.append('description',  (el('fieldDescription') || {}).value?.trim());
+    if (serviceSelect.value === 'Reports') {
+      formData.append('researchConsent', researchConsent?.checked ? 'yes' : 'no');
+    }
     selectedFiles.forEach(file => formData.append('files', file));
 
     // UI loading state
@@ -277,10 +328,9 @@ if (orderForm) {
         orderForm.reset();
         selectedFiles = [];
         renderFileList();
+        handleServiceChange('');
         if (priceValue) priceValue.textContent = '—';
         if (priceNote)  priceNote.textContent  = 'Select service & delivery time';
-        if (deliveryGroup)   deliveryGroup.style.display   = '';
-        if (complexityGroup) complexityGroup.style.display = 'none';
       } else {
         showToast('error', '⚠️ Something Went Wrong', data.message || 'Please try again or contact us on WhatsApp.');
       }

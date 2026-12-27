@@ -35,7 +35,7 @@
     <section class="report-hero">
       <div class="container">
         <span class="section-tag">Research-grade workflow</span>
-        <p class="report-status">Architecture preview · asynchronous report jobs are not yet enabled</p>
+        <p class="report-status">Automated processing requires provider credentials, Redis, and a running worker</p>
         <h1 class="section-title">Technical reports with an evidence trail.</h1>
         <p class="report-lead">A report-generation system should treat supplied project descriptions and documents as its source of truth. Every consequential claim is traceable, missing evidence is visible, and unresolved critical gaps prevent a report from being marked complete.</p>
         <a href="order.html?service=Reports" class="btn btn-primary">Discuss a report request →</a>
@@ -47,7 +47,7 @@
         <div class="report-heading">
           <span class="section-tag">System architecture</span>
           <h2 class="section-title">Isolated stages, explicit evidence</h2>
-          <p class="section-subtitle">The browser submits and monitors work; parsing, outlining, drafting, and auditing run in isolated, queue-backed worker stages rather than in a browser request.</p>
+          <p class="section-subtitle">The order form queues report work; parsing, outlining, drafting, and auditing run in a separate worker rather than in the browser request.</p>
         </div>
         <div class="report-grid">
           <article class="report-card">
@@ -107,25 +107,25 @@
         <div class="report-heading">
           <span class="section-tag">Web integration contract</span>
           <h2 class="section-title">A job, not a blocking upload</h2>
-          <p class="section-subtitle">The contract below describes the target integration. It is not currently connected to this site's order endpoint.</p>
+          <p class="section-subtitle">Report orders use the existing order form and are queued through Redis. The separate job-status and artifact-download endpoints below remain future additions.</p>
         </div>
         <div class="contract-panel">
           <div>
             <h3>Submit a job</h3>
-            <p><code>POST /api/report-jobs</code> as multipart form data, with a project description, one or more PDF/DOCX files, requested output formats, and an idempotency key. Return <code>202 Accepted</code> with a job ID and initial <code>queued</code> state.</p>
+            <p>The current browser submits multipart form data to <code>POST /api/order</code>. For an automated report order, the server adds a <code>generate-report</code> job to Redis and returns <code>202 Accepted</code> with an order ID after queue acceptance.</p>
           </div>
           <div>
             <h3>Monitor and review</h3>
-            <p><code>GET /api/report-jobs/{id}</code> returns state, stage progress, timestamps, and a concise audit summary. <code>GET /api/report-jobs/{id}/audit</code> provides claim-to-source findings. Download completed files through <code>GET /api/report-jobs/{id}/artifacts/{format}</code>; links are unavailable until export gates pass.</p>
+            <p>Planned: <code>GET /api/report-jobs/{id}</code> for state and progress, <code>GET /api/report-jobs/{id}/audit</code> for findings, and <code>GET /api/report-jobs/{id}/artifacts/{format}</code> for downloads. Currently, the generated DOCX and audit summary are emailed to the administrator.</p>
           </div>
           <div>
-            <h3>Job states</h3>
+            <h3>Target job states</h3>
             <p class="state-list"><span>queued</span><span>parsing</span><span>auditing</span><span>completed</span><span>needs_review</span></p>
-            <p>Workers use temporary, access-controlled storage; the API exposes only files and jobs authorized for the requesting user. Unreadable sources enter <code>needs_review</code> with a blocking reason; infrastructure errors and retries remain explicit, never success-shaped.</p>
+            <p>These states are the target for a future status API; live status is not exposed yet. Source files stay in the private Redis queue while jobs run, are removed after successful delivery, and failed job payloads are removed after retries are exhausted. Unreadable sources are flagged for administrator review.</p>
           </div>
           <div>
             <h3>Submission fields</h3>
-            <p><strong>Required:</strong> description, files (PDF/DOCX), idempotency key.<br /><strong>Optional:</strong> output formats, citation style (IEEE), report profile, and user-supplied section requirements.</p>
+            <p><strong>Required:</strong> customer contact, topic, project description, explicit third-party processing consent, and PDF/DOCX files (optional; up to 4 MB total).<br /><strong>Fixed output:</strong> DOCX report, emailed only to the administrator after generation.</p>
           </div>
         </div>
       </div>
@@ -139,11 +139,11 @@
         </div>
         <ol class="report-flow">
           <li><strong>Submit</strong><span>Enter the project description, add source PDFs/DOCX files, and choose the requested deliverable.</span></li>
-          <li><strong>Track</strong><span>View the job ID and live state: queued, parsing, auditing, completed, or needs review.</span></li>
+          <li><strong>Track</strong><span>The backend queues the report and the worker processes it. A customer-facing live status page is not implemented yet.</span></li>
           <li><strong>Review</strong><span>Inspect source extraction warnings, unresolved [VERIFY] fields, audit findings, and claim provenance.</span></li>
           <li><strong>Download</strong><span>When gates pass, download available Markdown, HTML, DOCX, or PDF artifacts; otherwise resolve flagged evidence gaps first.</span></li>
         </ol>
-        <p class="report-notice"><strong>Current site status:</strong> report requests presently use the existing manual order form and email workflow. The asynchronous job API, worker queue, audit viewer, and downloadable report artifacts described here require backend implementation before they can be used.</p>
+        <p class="report-notice"><strong>Current site status:</strong> the report order route, Redis queue, and worker are implemented. Production processing starts only after Redis, Brave Search, OpenAI, SMTP, and a continuously running worker are configured. The worker searches Brave's indexed web results—it cannot search every page on the internet—and emails the generated DOCX plus audit findings to the administrator only. The customer receives an order confirmation, never the report. Customer-facing job status and download endpoints remain future work.</p>
       </div>
     </section>
   </main>
