@@ -72,15 +72,15 @@ async function sendReportOrderConfirmation(order, orderId, emailSender = sendEma
       <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1a1a2e;">
         <h1>Order received</h1>
         <p>Hello ${name},</p>
-        <p>We have received your technical report order. Research and preparation are handled manually by our team; no AI report generation or automatic web research is used.</p>
-        <p><strong>Topic:</strong> ${topic}<br><strong>Order ID:</strong> ${safeOrderId}<br><strong>Price:</strong> ₹30</p>
-        <p>This email is only an order confirmation. No report is attached or sent to you.</p>
+        <p>We have received your ${escapeHtml(order.price)} report order. An automatically structured, source-grounded draft is being prepared from your submitted description and files. External research and verification of experimental results are not included.</p>
+        <p><strong>Topic:</strong> ${topic}<br><strong>Order ID:</strong> ${safeOrderId}<br><strong>Price:</strong> ${escapeHtml(order.price)}</p>
+        <p>This email is only an order confirmation. The generated report is sent to the administrator for review; no report is attached or sent to you.</p>
       </div>
     `,
   });
 }
 
-async function sendManualReportOrderToAdmin(order, orderId, emailSender = sendEmail) {
+async function sendAutomatedReportOrderToAdmin(order, orderId, report, emailSender = sendEmail) {
   assertAdminEmail();
   const safeOrderId = escapeHtml(orderId);
   const safeTopic = String(order.topic).replace(/[\r\n]+/g, ' ').slice(0, 100);
@@ -88,25 +88,31 @@ async function sendManualReportOrderToAdmin(order, orderId, emailSender = sendEm
     filename: file.name,
     content: file.content,
   }));
+  attachments.push({
+    filename: `report-${orderId}.docx`,
+    content: report.buffer,
+  });
 
   return emailSender({
     to: process.env.ADMIN_EMAIL,
-    messageId: `<manual-report-${orderId}@contactforservices>`,
-    subject: `Manual report order ${safeOrderId}: ${safeTopic}`,
+    messageId: `<report-${orderId}@contactforservices>`,
+    subject: `Automated report order ${safeOrderId}: ${safeTopic}`,
     html: `
       <div style="font-family:Arial,sans-serif;max-width:680px;margin:0 auto;color:#1a1a2e;">
-        <h1>New manual report order</h1>
-        <p><strong>Manual report preparation is required.</strong> No AI drafting or automatic internet research was performed.</p>
+        <h1>New automated report order</h1>
+        <p>A deterministic, source-grounded DOCX draft and audit summary are attached. External web research, independent verification, and any unprovided experimental results still require human review.</p>
         <p><strong>Order ID:</strong> ${safeOrderId}<br>
         <strong>Customer:</strong> ${escapeHtml(order.name)}<br>
         <strong>Email:</strong> ${escapeHtml(order.email)}<br>
         <strong>Phone:</strong> ${escapeHtml(order.phone)}<br>
         <strong>Service:</strong> ${escapeHtml(order.service)}<br>
         <strong>Topic:</strong> ${escapeHtml(order.topic)}<br>
-        <strong>Price:</strong> ₹30</p>
+        <strong>Price:</strong> ${escapeHtml(order.price)}</p>
         <h2>Project description</h2>
         <p style="white-space:pre-line;">${escapeHtml(order.description)}</p>
-        <p>${attachments.length ? `${attachments.length} reference file(s) are attached for manual review.` : 'No reference files were attached.'}</p>
+        <p>${order.files.length ? `${order.files.length} original reference file(s) are attached.` : 'No reference files were attached.'}</p>
+        <h2>Automated audit summary</h2>
+        <p style="white-space:pre-line;">${escapeHtml(report.auditSummary || 'No audit flags were generated.')}</p>
       </div>
     `,
     attachments,
@@ -117,6 +123,6 @@ module.exports = {
   assertAdminEmail,
   escapeHtml,
   sendEmail,
-  sendManualReportOrderToAdmin,
+  sendAutomatedReportOrderToAdmin,
   sendReportOrderConfirmation,
 };

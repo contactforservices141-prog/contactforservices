@@ -6,10 +6,11 @@ const { randomUUID } = require('crypto');
 const {
   assertAdminEmail,
   escapeHtml,
-  sendManualReportOrderToAdmin,
+  sendAutomatedReportOrderToAdmin,
   sendReportOrderConfirmation,
   sendEmail,
 } = require('../services/mailer');
+const { generateReport: buildReport } = require('../services/reportGenerator');
 
 // ── Multer Memory Storage (Vercel-compatible) ─────────────────────────────────
 const upload = multer({
@@ -60,8 +61,9 @@ function getPrice(service, deliveryTime) {
 function createOrderRouter(dependencies = {}) {
   const router = express.Router();
   const emailSender = dependencies.sendEmail || sendEmail;
-  const reportAdminSender = dependencies.sendManualReportOrderToAdmin || sendManualReportOrderToAdmin;
+  const reportAdminSender = dependencies.sendAutomatedReportOrderToAdmin || sendAutomatedReportOrderToAdmin;
   const confirmationSender = dependencies.sendReportOrderConfirmation || sendReportOrderConfirmation;
+  const generateReport = dependencies.generateReport || buildReport;
 
   // ── POST /api/order ────────────────────────────────────────────────────────────
   router.post('/', uploadFiles, async (req, res) => {
@@ -73,7 +75,7 @@ function createOrderRouter(dependencies = {}) {
     if (req.body.researchConsent !== 'yes') {
       return res.status(400).json({
         success: false,
-        message: 'Please confirm that report research and preparation are handled manually by our team.',
+        message: 'Please acknowledge the automated source-grounded report draft and human-review notice.',
       });
     }
 
@@ -101,6 +103,7 @@ function createOrderRouter(dependencies = {}) {
       email: email.trim(),
       phone: phone?.trim() || '',
       service: 'Reports',
+      price: getPrice('Reports', 'flat'),
       topic: topic.trim(),
       description: description.trim(),
       files: files.map((file) => ({
@@ -109,9 +112,28 @@ function createOrderRouter(dependencies = {}) {
       })),
     };
 
+    let report;
+    try {
+      report = await generateReport(reportOrder, orderId);
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: 'automated_report_order_failed',
+        orderId,
+        operation: 'generation',
+        code: safeErrorCode(error),
+      }));
+      const isInvalidInput = ['INVALID_DOCUMENT', 'PDF_PAGE_LIMIT', 'EXTRACTED_TEXT_LIMIT'].includes(error?.code);
+      return res.status(isInvalidInput ? 422 : 503).json({
+        success: false,
+        message: isInvalidInput
+          ? 'We could not read one of the reference files. Please check the file and try again.'
+          : 'Automated report preparation is temporarily unavailable. Please try again later.',
+      });
+    }
+
     const missingConfig = ['ADMIN_EMAIL', 'RESEND_API_KEY'].filter((key) => !process.env[key]);
     if (missingConfig.length) {
-      console.error(JSON.stringify({ event: 'manual_report_order_email_failed', orderId, operation: 'configuration' }));
+      console.error(JSON.stringify({ event: 'automated_report_order_failed', orderId, operation: 'configuration' }));
       return res.status(503).json({
         success: false,
         message: 'Report orders are temporarily unavailable because the existing site email service is not configured.',
@@ -120,10 +142,10 @@ function createOrderRouter(dependencies = {}) {
 
     try {
       assertAdminEmail();
-      await reportAdminSender(reportOrder, orderId, emailSender);
+      await reportAdminSender(reportOrder, orderId, report, emailSender);
     } catch (error) {
       console.error(JSON.stringify({
-        event: 'manual_report_order_email_failed',
+        event: 'automated_report_order_failed',
         orderId,
         operation: 'administrator',
         code: safeErrorCode(error),
@@ -139,11 +161,11 @@ function createOrderRouter(dependencies = {}) {
       return res.status(202).json({
         success: true,
         orderId,
-        message: 'Your ₹30 report order was received. Our team will research and prepare it manually; no report was attached to this confirmation.',
+        message: 'Your ₹30 report order was received and a source-grounded draft was sent to our administrator for review. External research and validation require human review.',
       });
     } catch (error) {
       console.error(JSON.stringify({
-        event: 'manual_report_order_email_failed',
+        event: 'automated_report_order_failed',
         orderId,
         operation: 'customer_confirmation',
         code: safeErrorCode(error),

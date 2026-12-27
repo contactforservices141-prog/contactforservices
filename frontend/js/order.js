@@ -117,7 +117,7 @@ function updatePrice() {
 
   if (FLAT_SERVICES.includes(service)) {
     priceValue.textContent = `₹${table.flat}`;
-    priceNote.textContent  = service === 'Reports' ? 'Manual research and preparation · flat rate' : 'Fixed flat rate';
+    priceNote.textContent  = service === 'Reports' ? 'Automated source-grounded draft · flat rate' : 'Fixed flat rate';
 
   } else if (COMPLEXITY_SERVICES.includes(service)) {
     if (complexity && table[complexity] !== undefined) {
@@ -274,7 +274,7 @@ function validateForm() {
   if (COMPLEXITY_SERVICES.includes(service) && !complexitySelect?.value) return 'Please select a complexity level.';
   if (!topic)                                                          return 'Please enter the topic/title.';
   if (!desc)                                                           return 'Please describe your requirements.';
-  if (service === 'Reports' && !researchConsent?.checked) return 'Please agree to the manual report research and preparation notice.';
+  if (service === 'Reports' && !researchConsent?.checked) return 'Please agree to the automated report draft and human-review notice.';
   if (service === 'Reports' && selectedFiles.some((file) => !/\.(pdf|docx)$/i.test(file.name))) {
     return 'Report references must be PDF or DOCX files.';
   }

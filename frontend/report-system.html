@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Manual Report Orders — contactforservices</title>
-  <meta name="description" content="Order a ₹30 report researched and prepared manually by the contactforservices team." />
+  <title>Automated Report Drafts — contactforservices</title>
+  <meta name="description" content="Order a ₹30 source-grounded report draft with local PDF/DOCX extraction, automated audit, and human review." />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>" />
 </head>
@@ -34,10 +34,10 @@
   <main>
     <section class="report-hero">
       <div class="container">
-        <span class="section-tag">Manual service · ₹30 flat</span>
-        <p class="report-status">Research and preparation are handled by our team, not automatically by AI.</p>
-        <h1 class="section-title">A report prepared by people.</h1>
-        <p class="report-lead">Send your project topic, requirements, and optional PDF/DOCX references. Our team receives the order by email and researches and prepares the report manually. This service does not provide automated internet research or AI-generated reports.</p>
+        <span class="section-tag">Automated source-grounded draft · ₹30 flat</span>
+        <p class="report-status">PDF/DOCX extraction, report structuring, gap audit, and DOCX generation run automatically.</p>
+        <h1 class="section-title">A structured draft from your sources.</h1>
+        <p class="report-lead">Send your project topic, requirements, and optional PDF/DOCX references. The backend extracts supplied content, organizes it into a formal report draft, and flags missing or unresolved evidence. It does not perform external internet research or invent results; the administrator reviews the draft before publication.</p>
         <a href="order.html?service=Reports" class="btn btn-primary">Place a ₹30 report order →</a>
       </div>
     </section>
@@ -46,8 +46,8 @@
       <div class="container">
         <div class="report-heading">
           <span class="section-tag">How it works</span>
-          <h2 class="section-title">A straightforward manual process</h2>
-          <p class="section-subtitle">The customer receives an email confirmation after both report-order emails have been accepted by the site's configured mail service.</p>
+          <h2 class="section-title">Automatic structuring with human review</h2>
+          <p class="section-subtitle">The request runs within the existing website backend; no Redis queue or separate background worker is required.</p>
         </div>
         <div class="report-grid">
           <article class="report-card">
@@ -56,19 +56,19 @@
             <p>Provide your name, email, phone, topic, and project description. Attach up to 10 optional PDF/DOCX references, with a combined size limit of 4 MB.</p>
           </article>
           <article class="report-card">
-            <span class="report-step">02 · Confirm</span>
+            <span class="report-step">02 · Generate</span>
+            <h3>Build and audit the draft</h3>
+            <p>The backend locally extracts document text, headings, tables, numeric values, and references, then assembles a DOCX and adds [VERIFY] flags for gaps such as missing metrics, citations, split details, or unresolved figure placeholders.</p>
+          </article>
+          <article class="report-card">
+            <span class="report-step">03 · Confirm</span>
             <h3>Receive an order email</h3>
-            <p>After the order details reach the service team and the confirmation email is accepted for delivery, you receive your order ID and the ₹30 price. No report is attached or sent to you by this confirmation.</p>
+            <p>After the report is built and both emails are accepted by the configured mail service, you receive your order ID and ₹30 price. The report and reference files go only to the administrator.</p>
           </article>
           <article class="report-card">
-            <span class="report-step">03 · Human preparation</span>
-            <h3>The team prepares the report</h3>
-            <p>The administrator receives the order details and reference files and must research and prepare the report manually. No automatic worker, AI model, or web-search integration is used.</p>
-          </article>
-          <article class="report-card">
-            <span class="report-step">04 · Follow up</span>
-            <h3>Coordinate directly</h3>
-            <p>Use the contact details on the website to discuss the report and its delivery. This order form does not automatically generate or deliver a finished report.</p>
+            <span class="report-step">04 · Review</span>
+            <h3>Verify before publication</h3>
+            <p>The administrator must review the generated draft, conduct any external research, and verify claims or experimental results that were not supplied with the order.</p>
           </article>
         </div>
       </div>
@@ -78,8 +78,8 @@
       <div class="container report-columns">
         <div>
           <span class="section-tag">Privacy and consent</span>
-          <h2 class="section-title">Your files go to the service team</h2>
-          <p class="report-copy">Your project description and optional reference files are sent by email to the configured administrator so the team can review them and prepare the report manually. Do not submit sensitive information you do not want included in that email.</p>
+          <h2 class="section-title">Your files go to the service administrator</h2>
+          <p class="report-copy">Your description and optional references are processed to generate the DOCX draft, then the original files, order details, draft, and audit summary are sent by email to the configured administrator. Do not submit sensitive information you do not want included in that email.</p>
         </div>
         <div class="report-rules">
           <h3>What to expect</h3>
@@ -87,8 +87,9 @@
             <li>Reports cost ₹30 flat.</li>
             <li>PDF and DOCX attachments only; up to 10 files and 4 MB combined.</li>
             <li>The confirmation email contains your order ID and price, not a report or uploaded files.</li>
-            <li>The team must do research and report preparation manually.</li>
-            <li>No AI report generation, automatic web research, Redis queue, or background report worker is used.</li>
+            <li>The generated DOCX is a source-grounded draft, not independently verified research.</li>
+            <li>External web research and unprovided experimental results require human review.</li>
+            <li>No paid AI/search API, Redis queue, or separate background worker is required.</li>
           </ul>
         </div>
       </div>
