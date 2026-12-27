@@ -45,7 +45,7 @@
         <span class="section-tag">📋 New Order</span>
         <h1 class="section-title" id="orderPageTitle">Place Your Order</h1>
         <p class="section-subtitle" style="margin:0 auto;text-align:center;">
-          Fill in your details below and we'll get started right away. Expect an email confirmation within minutes.
+          Fill in your details below. Research Report orders are queued for background processing; the order confirmation is sent before the report is generated.
         </p>
       </div>
 
@@ -100,7 +100,7 @@
               <label class="form-label" for="fieldService">Service Type <span>*</span></label>
               <select id="fieldService" name="service" class="form-select" required>
                 <option value="">— Select a service —</option>
-                <option value="Reports">📄 Reports</option>
+                <option value="Reports">📄 Research Report — ₹30 flat</option>
                 <option value="PPT">📊 PPT (Presentation)</option>
                 <option value="Abstract">📝 Abstract</option>
                 <option value="ECE Projects">🔧 ECE Projects</option>
@@ -172,9 +172,16 @@
                 />
                 <div class="upload-icon">📎</div>
                 <div class="upload-text">Click to upload or drag & drop</div>
-                <div class="upload-hint">PDF, DOC, PPT, ZIP, images — max 15MB per file • Up to 10 files</div>
+                <div class="upload-hint" id="uploadHint">PDF, DOC, PPT, ZIP, images — max 10MB per file • Up to 10 files</div>
               </div>
               <div class="file-list" id="fileList"></div>
+            </div>
+
+            <div class="form-group full" id="researchConsentGroup" style="display:none;">
+              <label class="research-consent" for="fieldResearchConsent">
+                <input type="checkbox" id="fieldResearchConsent" name="researchConsent" value="yes" />
+                <span>I agree that my project description and uploaded PDF/DOCX content may be temporarily stored in the processing queue and sent to web-search and AI report providers. My name, email, and phone number are not sent to web search. The generated report is emailed only to the service team, not to me. <strong>*</strong></span>
+              </label>
             </div>
 
           </div><!-- /form-grid -->
