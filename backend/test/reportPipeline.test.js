@@ -297,6 +297,22 @@ test('Resend uses the configured verified sender address', async (t) => {
   assert.deepEqual(requestBody.to, ['customer@example.com']);
 });
 
+test('Resend retains the previous sender for existing services when no sender is configured', async (t) => {
+  withMailEnvironment(t);
+  delete process.env.RESEND_FROM;
+  const originalFetch = global.fetch;
+  let requestBody;
+  global.fetch = async (_url, options) => {
+    requestBody = JSON.parse(options.body);
+    return { ok: true, status: 200 };
+  };
+  t.after(() => { global.fetch = originalFetch; });
+
+  await sendEmail({ to: 'customer@example.com', subject: 'Test', html: '<p>Test</p>' });
+
+  assert.equal(requestBody.from, 'contactforservices <onboarding@resend.dev>');
+});
+
 test('report order rejects unsupported and oversized references without sending mail', async (t) => {
   withMailEnvironment(t);
   const { events, sendEmail } = createMockEmailSender();

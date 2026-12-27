@@ -1,4 +1,5 @@
 const RESEND_EMAIL_ENDPOINT = 'https://api.resend.com/emails';
+const RESEND_FROM_DEFAULT = 'contactforservices <onboarding@resend.dev>';
 
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -10,8 +11,9 @@ function escapeHtml(value = '') {
   })[character]);
 }
 
-function getResendFrom() {
+function getResendFrom(required = false) {
   const from = process.env.RESEND_FROM?.trim();
+  if (!from && !required) return RESEND_FROM_DEFAULT;
   const address = from?.match(/<([^<>]+)>$/)?.[1] || from;
   if (!from || /[\r\n]/.test(from) || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(address)) {
     const error = new Error('Email sender is not configured with a valid address.');
@@ -27,7 +29,7 @@ function assertEmailConfiguration() {
     error.code = 'EMAIL_NOT_CONFIGURED';
     throw error;
   }
-  getResendFrom();
+  getResendFrom(true);
 }
 
 async function sendEmail({ to, subject, html, attachments = [] }) {
