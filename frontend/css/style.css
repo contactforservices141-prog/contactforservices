@@ -591,6 +591,16 @@ input, textarea, select { font-family: inherit; }
   margin: 0 auto;
 }
 
+.report-system-link {
+  display: inline-block;
+  margin-top: 16px;
+  color: var(--yellow-600);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.report-system-link:hover { color: var(--red-400); }
+
 .services-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -1029,6 +1039,191 @@ input, textarea, select { font-family: inherit; }
   color: var(--red-400);
   font-size: 16px;
 }
+
+/* ── Evidence-Grounded Report System Page ───────────────────────────────────── */
+.report-hero {
+  padding: 150px 0 90px;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(245,197,24,0.18), transparent 34%),
+    var(--yellow-50);
+}
+
+.report-hero .container { max-width: 920px; }
+.report-hero .section-title { font-size: clamp(38px, 6vw, 64px); max-width: 760px; }
+
+.report-status {
+  display: inline-flex;
+  background: #fff;
+  color: var(--dark-600);
+  border: 1px solid var(--yellow-200);
+  border-radius: 100px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  margin: 0 0 20px 10px;
+  vertical-align: middle;
+}
+
+.report-lead {
+  max-width: 760px;
+  color: var(--gray-400);
+  font-size: 18px;
+  line-height: 1.8;
+  margin: 0 0 28px;
+}
+
+.report-section { padding: 84px 0; background: var(--white); }
+.report-section-muted { background: var(--yellow-50); }
+.report-heading { text-align: center; margin: 0 auto 42px; max-width: 720px; }
+.report-heading .section-subtitle { margin: 0 auto; }
+
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.report-card {
+  background: var(--yellow-50);
+  border: 1px solid var(--yellow-200);
+  border-radius: var(--radius-md);
+  padding: 28px;
+}
+
+.report-step {
+  color: var(--yellow-600);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.report-card h3, .contract-panel h3 {
+  color: var(--dark-800);
+  font-size: 18px;
+  margin: 10px 0;
+}
+
+.report-card p, .contract-panel p, .report-copy {
+  color: var(--gray-400);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.report-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px;
+  align-items: start;
+}
+
+.report-copy { margin-bottom: 20px; }
+
+.ledger-example, .contract-panel {
+  background: var(--white);
+  border: 1px solid var(--yellow-200);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.ledger-example { padding: 8px 20px; }
+.ledger-example .ledger-label {
+  padding: 12px 0 7px;
+  color: var(--yellow-600);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+.ledger-example div {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--yellow-200);
+  font-size: 12px;
+}
+.ledger-example div:last-child { border-bottom: 0; }
+.ledger-example span { color: var(--gray-400); }
+.ledger-example strong { color: var(--dark-700); text-align: right; }
+.ledger-example .status-review { color: var(--red-400); }
+
+.report-rules {
+  padding: 28px;
+  border-radius: var(--radius-md);
+  background: var(--dark-800);
+  color: var(--white);
+}
+
+.report-rules h3 { margin-bottom: 18px; font-size: 18px; }
+.report-rules ul { display: grid; gap: 14px; }
+.report-rules li { color: rgba(255,255,255,0.75); font-size: 13px; line-height: 1.65; }
+.report-rules code, .contract-panel code { color: var(--yellow-600); font-size: 0.95em; }
+.report-rules code { color: var(--yellow-400); }
+
+.contract-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  overflow: hidden;
+}
+
+.contract-panel > div { padding: 26px; }
+.contract-panel > div:nth-child(odd) { background: var(--yellow-50); }
+.contract-panel > div:nth-child(n+3) { border-top: 1px solid var(--yellow-200); }
+.contract-panel h3 { margin-top: 0; }
+.state-list { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0; }
+.state-list span {
+  background: var(--yellow-100);
+  border: 1px solid var(--yellow-200);
+  border-radius: 100px;
+  color: var(--dark-700);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 9px;
+}
+
+.report-flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  list-style: none;
+  counter-reset: flow;
+}
+
+.report-flow li {
+  counter-increment: flow;
+  background: var(--white);
+  border: 1px solid var(--yellow-200);
+  border-radius: var(--radius-md);
+  padding: 22px;
+}
+
+.report-flow li::before {
+  content: "0" counter(flow);
+  display: block;
+  color: var(--yellow-600);
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 14px;
+}
+
+.report-flow strong, .report-flow span { display: block; }
+.report-flow strong { color: var(--dark-800); margin-bottom: 8px; }
+.report-flow span { color: var(--gray-400); font-size: 13px; line-height: 1.65; }
+.report-notice {
+  margin-top: 24px;
+  padding: 18px 20px;
+  border-left: 4px solid var(--yellow-500);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--white);
+  color: var(--dark-700);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.report-footer { padding-top: 12px; }
+.report-footer .footer-bottom { border: 0; }
+.report-footer a { color: var(--yellow-400); font-size: 13px; }
 
 /* ── Footer ─────────────────────────────────────────────────────────────────── */
 .footer {
@@ -1519,6 +1714,13 @@ input, textarea, select { font-family: inherit; }
     gap: 40px;
   }
 
+  .report-hero { padding: 125px 0 68px; }
+  .report-status { margin: 0 0 20px; }
+  .report-grid, .report-columns, .contract-panel { grid-template-columns: 1fr; }
+  .contract-panel > div:nth-child(n+2) { border-top: 1px solid var(--yellow-200); }
+  .report-flow { grid-template-columns: 1fr 1fr; }
+  .report-section { padding: 64px 0; }
+
   .footer-inner {
     grid-template-columns: 1fr;
     gap: 36px;
@@ -1538,6 +1740,10 @@ input, textarea, select { font-family: inherit; }
 }
 
 @media (max-width: 480px) {
+  .report-flow { grid-template-columns: 1fr; }
+  .ledger-example div { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .ledger-example strong { text-align: left; }
+
   .services-grid {
     grid-template-columns: 1fr 1fr;
   }
