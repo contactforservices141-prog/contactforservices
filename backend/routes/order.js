@@ -114,7 +114,7 @@ function createOrderRouter(dependencies = {}) {
     };
 
     try {
-      assertEmailConfiguration();
+      await assertEmailConfiguration();
     } catch (error) {
       console.error(JSON.stringify({
         event: 'automated_report_order_failed',

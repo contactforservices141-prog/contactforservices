@@ -1,5 +1,6 @@
 const RESEND_EMAIL_ENDPOINT = 'https://api.resend.com/emails';
 const RESEND_FROM_DEFAULT = 'contactforservices <onboarding@resend.dev>';
+const nodemailer = require('nodemailer');
 
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -23,22 +24,85 @@ function getResendFrom(required = false) {
   return from;
 }
 
-function assertEmailConfiguration() {
-  if (!process.env.ADMIN_EMAIL?.trim() || !process.env.RESEND_API_KEY?.trim()) {
-    const error = new Error('Email delivery is not configured.');
+function getSmtpCredentials() {
+  const user = process.env.SMTP_USER?.trim();
+  const pass = process.env.SMTP_PASS;
+  if (!user && !pass) return null;
+  if (!user || !pass || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(user)) {
+    const error = new Error('Gmail SMTP is not configured with a valid account.');
     error.code = 'EMAIL_NOT_CONFIGURED';
     throw error;
   }
-  getResendFrom(true);
+  return { user, pass };
+}
+
+function getEmailTransport({ allowTestSender = false } = {}) {
+  const configuredFrom = process.env.RESEND_FROM?.trim();
+  if (configuredFrom) {
+    const from = getResendFrom(true);
+    if (process.env.RESEND_API_KEY?.trim()) return { type: 'resend', from };
+  }
+
+  const smtp = getSmtpCredentials();
+  if (smtp) return { type: 'smtp', ...smtp };
+
+  if (allowTestSender && process.env.RESEND_API_KEY?.trim()) {
+    return { type: 'resend', from: RESEND_FROM_DEFAULT };
+  }
+
+  const error = new Error('No supported email sender is configured.');
+  error.code = 'EMAIL_NOT_CONFIGURED';
+  throw error;
+}
+
+function createSmtpTransporter(credentials) {
+  return nodemailer.createTransport({
+    service: 'gmail',
+    auth: credentials,
+  });
+}
+
+function createSmtpError(error, operation) {
+  const providerCode = typeof error?.code === 'string' && /^[A-Z0-9_-]{1,24}$/i.test(error.code)
+    ? error.code.toUpperCase()
+    : 'FAILED';
+  const safeError = new Error(`Gmail SMTP ${operation} failed.`);
+  safeError.code = `SMTP_${providerCode}`;
+  return safeError;
+}
+
+async function assertEmailConfiguration() {
+  if (!process.env.ADMIN_EMAIL?.trim()) {
+    const error = new Error('Administrator email is not configured.');
+    error.code = 'EMAIL_NOT_CONFIGURED';
+    throw error;
+  }
+
+  const transport = getEmailTransport();
+  if (transport.type === 'smtp') {
+    try {
+      await createSmtpTransporter({ user: transport.user, pass: transport.pass }).verify();
+    } catch (error) {
+      throw createSmtpError(error, 'verification');
+    }
+  }
 }
 
 async function sendEmail({ to, subject, html, attachments = [] }) {
-  if (!process.env.RESEND_API_KEY) {
-    const error = new Error('Email is not configured.');
-    error.code = 'EMAIL_NOT_CONFIGURED';
-    throw error;
+  const transport = getEmailTransport({ allowTestSender: true });
+  if (transport.type === 'smtp') {
+    try {
+      return await createSmtpTransporter({ user: transport.user, pass: transport.pass }).sendMail({
+        from: `contactforservices <${transport.user}>`,
+        to,
+        subject,
+        html,
+        attachments,
+      });
+    } catch (error) {
+      throw createSmtpError(error, 'send');
+    }
   }
-  const from = getResendFrom();
 
   let response;
   try {
@@ -49,7 +113,7 @@ async function sendEmail({ to, subject, html, attachments = [] }) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from,
+        from: transport.from,
         to: Array.isArray(to) ? to : [to],
         subject,
         html,

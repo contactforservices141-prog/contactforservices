@@ -11,14 +11,15 @@ The report route reuses the site's existing email delivery configuration:
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `ADMIN_EMAIL` | Yes | Administrator inbox for order details, original references, generated DOCX, and audit summary |
-| `RESEND_API_KEY` | Yes | Existing Resend integration used to hand off the administrator email and customer confirmation |
-| `RESEND_FROM` | Yes | Sender in `Name <orders@your-verified-domain.example>` format; the domain must be verified in Resend |
+| `RESEND_API_KEY` | If using Resend | Existing Resend API key |
+| `RESEND_FROM` | If using Resend | Sender in `Name <orders@your-verified-domain.example>` format; the domain must be verified in Resend |
+| `SMTP_USER` / `SMTP_PASS` | Fallback | Existing Gmail SMTP account and app password, used when no verified Resend sender is configured |
 | `OLLAMA_URL` | No | Optional self-hosted Ollama endpoint; unset means no model request and fully deterministic generation |
 | `OLLAMA_MODEL` | No | Optional Ollama model name; defaults to `llama3.2` when `OLLAMA_URL` is configured |
 
-No SMTP/Gmail, OpenAI, Brave Search, Redis, or worker credentials are required. The existing Resend email provider is the only external service used by this flow. Do not put credentials in the repository or send them in chat.
+Email uses Resend when both `RESEND_API_KEY` and `RESEND_FROM` are configured. Otherwise, it falls back to the existing `SMTP_USER`/`SMTP_PASS` Gmail configuration. Report orders verify the SMTP connection before building a report; the credentials are read only from the deployment environment and must never be committed or sent in chat. No new email secrets are needed when these existing settings are valid. OpenAI, Brave Search, Redis, and a background worker are not used.
 
-Do not use Resend's `onboarding@resend.dev` test sender for customer confirmations: Resend restricts test-sender recipients, which can make real customer deliveries fail with HTTP 403. Verify a domain you control in Resend, configure its DNS records there, and set `RESEND_FROM` to an address on that verified domain in Vercel Production. Report orders fail closed before generating if this sender configuration is missing or malformed. Non-report mail keeps the previous test-sender fallback when `RESEND_FROM` is unset.
+Do not use Resend's `onboarding@resend.dev` test sender for customer confirmations: Resend restricts test-sender recipients, which can make real customer deliveries fail with HTTP 403. To use Resend, verify a domain you control, configure its DNS records, and set `RESEND_FROM` in Vercel Production. When neither a verified Resend sender nor valid Gmail SMTP settings are available, report orders fail closed before generating; non-report mail retains its previous Resend test-sender fallback.
 
 When configured, the optional Ollama endpoint receives only the description for a prose-polish suggestion. The original description remains in the report, and the suggestion is marked for human verification. Ollama failures fall back to the deterministic report and emit a safe diagnostic. On Vercel, the function must be able to reach the configured endpoint within the request time limit; this setting is optional and is not needed for report generation.
 

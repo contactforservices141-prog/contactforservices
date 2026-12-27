@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const express = require('express');
 const mammoth = require('mammoth');
+const nodemailer = require('nodemailer');
 const {
   Document,
   HeadingLevel,
@@ -11,17 +12,27 @@ const {
   TableCell,
   TableRow,
 } = require('docx');
-const { sendEmail } = require('../services/mailer');
+const { assertEmailConfiguration, sendEmail } = require('../services/mailer');
 const orderRouter = require('../routes/order');
 const { getPrice } = orderRouter;
 
-const mailEnvironmentKeys = ['ADMIN_EMAIL', 'RESEND_API_KEY', 'RESEND_FROM', 'OLLAMA_URL', 'OLLAMA_MODEL'];
+const mailEnvironmentKeys = [
+  'ADMIN_EMAIL',
+  'RESEND_API_KEY',
+  'RESEND_FROM',
+  'SMTP_USER',
+  'SMTP_PASS',
+  'OLLAMA_URL',
+  'OLLAMA_MODEL',
+];
 
 function withMailEnvironment(t) {
   const previous = Object.fromEntries(mailEnvironmentKeys.map((key) => [key, process.env[key]]));
   process.env.ADMIN_EMAIL = 'admin@example.com';
   process.env.RESEND_API_KEY = 'test-resend-key';
   process.env.RESEND_FROM = 'Contact for Services <orders@example.com>';
+  delete process.env.SMTP_USER;
+  delete process.env.SMTP_PASS;
   delete process.env.OLLAMA_URL;
   delete process.env.OLLAMA_MODEL;
   t.after(() => {
@@ -295,6 +306,86 @@ test('Resend uses the configured verified sender address', async (t) => {
 
   assert.equal(requestBody.from, 'Contact for Services <orders@example.com>');
   assert.deepEqual(requestBody.to, ['customer@example.com']);
+});
+
+test('existing Gmail SMTP settings are verified and used when no Resend sender is configured', async (t) => {
+  withMailEnvironment(t);
+  delete process.env.RESEND_FROM;
+  process.env.SMTP_USER = 'contactforservices141@gmail.com';
+  process.env.SMTP_PASS = 'test-app-password';
+
+  const originalCreateTransport = nodemailer.createTransport;
+  let transportOptions;
+  let verificationCalls = 0;
+  let sentMessage;
+  nodemailer.createTransport = (options) => {
+    transportOptions = options;
+    return {
+      verify: async () => { verificationCalls += 1; },
+      sendMail: async (message) => {
+        sentMessage = message;
+        return { accepted: [message.to] };
+      },
+    };
+  };
+  t.after(() => { nodemailer.createTransport = originalCreateTransport; });
+
+  await assertEmailConfiguration();
+  await sendEmail({
+    to: 'customer@example.com',
+    subject: 'Test confirmation',
+    html: '<p>Test</p>',
+    attachments: [{ filename: 'report.docx', content: Buffer.from('test') }],
+  });
+
+  assert.equal(verificationCalls, 1);
+  assert.deepEqual(transportOptions, {
+    service: 'gmail',
+    auth: { user: 'contactforservices141@gmail.com', pass: 'test-app-password' },
+  });
+  assert.equal(sentMessage.from, 'contactforservices <contactforservices141@gmail.com>');
+  assert.equal(sentMessage.to, 'customer@example.com');
+  assert.deepEqual(sentMessage.attachments, [{ filename: 'report.docx', content: Buffer.from('test') }]);
+});
+
+test('invalid Gmail SMTP credentials stop report generation with a safe error', async (t) => {
+  withMailEnvironment(t);
+  delete process.env.RESEND_FROM;
+  process.env.SMTP_USER = 'contactforservices141@gmail.com';
+  process.env.SMTP_PASS = 'test-app-password';
+  const originalCreateTransport = nodemailer.createTransport;
+  nodemailer.createTransport = () => ({
+    verify: async () => {
+      const error = new Error('private credentials must not be logged');
+      error.code = 'EAUTH';
+      throw error;
+    },
+  });
+  t.after(() => { nodemailer.createTransport = originalCreateTransport; });
+
+  const { events, sendEmail } = createMockEmailSender();
+  const diagnostics = [];
+  const originalConsoleError = console.error;
+  console.error = (...args) => diagnostics.push(args.join(' '));
+  t.after(() => { console.error = originalConsoleError; });
+  let generated = false;
+  const endpoint = await startOrderServer(t, {
+    sendEmail,
+    generateReport: async () => {
+      generated = true;
+      throw new Error('generation should not run');
+    },
+  });
+
+  const response = await fetch(endpoint, { method: 'POST', body: orderForm() });
+  const result = await response.json();
+
+  assert.equal(response.status, 503);
+  assert.equal(result.success, false);
+  assert.equal(generated, false);
+  assert.equal(events.length, 0);
+  assert.ok(diagnostics[0].includes('"code":"SMTP_EAUTH"'));
+  assert.doesNotMatch(diagnostics[0], /private credentials|test-app-password/);
 });
 
 test('Resend retains the previous sender for existing services when no sender is configured', async (t) => {
