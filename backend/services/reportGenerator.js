@@ -1,5 +1,4 @@
 const mammoth = require('mammoth');
-const parse5 = require('parse5');
 const { PDFParse } = require('pdf-parse');
 const {
   AlignmentType,
@@ -84,7 +83,8 @@ async function parseDocx(file) {
     error.code = 'INVALID_DOCUMENT';
     throw error;
   }
-  const document = parse5.parseFragment(result.value);
+  const { parseFragment } = await import('parse5');
+  const document = parseFragment(result.value);
   const blocks = [];
   walkDocxBlocks(document.childNodes, blocks);
   return { name: file.name, type: 'DOCX', blocks };
