@@ -18,14 +18,6 @@ app.use(express.static(path.join(__dirname, '../frontend')));
 // ── API Routes ────────────────────────────────────────────────────────────────
 app.use('/api/order', orderRouter);
 
-// ── DEBUG: Check env vars are loaded (remove after confirming) ──────────────
-app.get('/api/debug-env', (req, res) => {
-  res.json({
-    RESEND_API_KEY: process.env.RESEND_API_KEY ? `set (length=${process.env.RESEND_API_KEY.length})` : '❌ MISSING',
-    ADMIN_EMAIL:    process.env.ADMIN_EMAIL    ? `set (${process.env.ADMIN_EMAIL})`                  : '❌ MISSING',
-  });
-});
-
 // ── Fallback: serve index.html for any unknown route ─────────────────────────
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/index.html'));

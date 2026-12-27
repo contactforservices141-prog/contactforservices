@@ -5,11 +5,11 @@ const path       = require('path');
 const { randomUUID } = require('crypto');
 const {
   assertAdminEmail,
-  createTransporter,
   escapeHtml,
+  sendManualReportOrderToAdmin,
   sendReportOrderConfirmation,
+  sendEmail,
 } = require('../services/mailer');
-const { getReportQueue } = require('../services/reportQueue');
 
 // ── Multer Memory Storage (Vercel-compatible) ─────────────────────────────────
 const upload = multer({
@@ -17,10 +17,27 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB per file
 });
 
-// ── Create Gmail transporter ───────────────────────────────────────────────────
-// Created fresh per-request so env vars are always read at runtime
-function makeTransporter() {
-  return createTransporter();
+function safeErrorCode(error) {
+  const code = error?.code || error?.name;
+  return typeof code === 'string' && /^[A-Z0-9_-]{1,40}$/i.test(code) ? code : 'UNSPECIFIED';
+}
+
+function uploadFiles(req, res, next) {
+  upload.array('files', 10)(req, res, (error) => {
+    if (!error) return next();
+
+    const isSizeLimit = error.code === 'LIMIT_FILE_SIZE';
+    const isCountLimit = error.code === 'LIMIT_FILE_COUNT' || error.code === 'LIMIT_UNEXPECTED_FILE';
+    console.warn(JSON.stringify({ event: 'order_upload_rejected', code: safeErrorCode(error) }));
+    return res.status(isSizeLimit ? 413 : 400).json({
+      success: false,
+      message: isSizeLimit
+        ? 'Each attachment must be 10 MB or smaller.'
+        : isCountLimit
+          ? 'You can attach up to 10 files per order.'
+          : 'We could not process the uploaded files. Please try again.',
+    });
+  });
 }
 
 // ── Helper: Price Labels ───────────────────────────────────────────────────────
@@ -42,43 +59,28 @@ function getPrice(service, deliveryTime) {
 
 function createOrderRouter(dependencies = {}) {
   const router = express.Router();
-  const reportQueueProvider = dependencies.getReportQueue || getReportQueue;
+  const emailSender = dependencies.sendEmail || sendEmail;
+  const reportAdminSender = dependencies.sendManualReportOrderToAdmin || sendManualReportOrderToAdmin;
   const confirmationSender = dependencies.sendReportOrderConfirmation || sendReportOrderConfirmation;
 
   // ── POST /api/order ────────────────────────────────────────────────────────────
-  router.post('/', upload.array('files', 10), async (req, res) => {
+  router.post('/', uploadFiles, async (req, res) => {
   const { name, email, phone, service, deliveryTime, topic, description } = req.body;
   const files = req.files || [];
   const price = getPrice(service, deliveryTime);
 
   if (typeof service === 'string' && service.toLowerCase().trim() === 'reports') {
-    const requiredConfig = [
-      'ADMIN_EMAIL',
-      'SMTP_USER',
-      'SMTP_PASS',
-      'REDIS_URL',
-      'BRAVE_SEARCH_API_KEY',
-      'OPENAI_API_KEY',
-    ];
-    const missingConfig = requiredConfig.filter((key) => !process.env[key]);
-    if (missingConfig.length) {
-      return res.status(503).json({
-        success: false,
-        message: 'Automated report processing is temporarily unavailable. Please contact us before submitting.',
-      });
-    }
-
     if (req.body.researchConsent !== 'yes') {
       return res.status(400).json({
         success: false,
-        message: 'Please confirm that project materials will be processed by the research providers.',
+        message: 'Please confirm that report research and preparation are handled manually by our team.',
       });
     }
 
     if ([name, email, phone, topic, description].some((value) => typeof value !== 'string' || !value.trim())) {
-      return res.status(400).json({ success: false, message: 'Name, email, topic, and project description are required.' });
+      return res.status(400).json({ success: false, message: 'Name, email, phone, topic, and project description are required.' });
     }
-    if (name.length > 200 || email.length > 254 || phone.length > 40 || topic.length > 200 || description.length > 12000
+    if (name.length > 200 || email.length > 254 || phone.trim().length < 10 || phone.length > 40 || topic.length > 200 || description.length > 12000
       || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({ success: false, message: 'Please check the length and format of your order details.' });
     }
@@ -103,39 +105,53 @@ function createOrderRouter(dependencies = {}) {
       description: description.trim(),
       files: files.map((file) => ({
         name: path.basename(file.originalname.replace(/\\/g, '/')),
-        contentBase64: file.buffer.toString('base64'),
+        content: file.buffer,
       })),
     };
 
-    try {
-      await reportQueueProvider().add('generate-report', {
-        orderId,
-        order: reportOrder,
-        createdAt: new Date().toISOString(),
-      }, { jobId: orderId });
-    } catch (err) {
-      console.error('Report queue error:', err.message);
+    const missingConfig = ['ADMIN_EMAIL', 'RESEND_API_KEY'].filter((key) => !process.env[key]);
+    if (missingConfig.length) {
+      console.error(JSON.stringify({ event: 'manual_report_order_email_failed', orderId, operation: 'configuration' }));
       return res.status(503).json({
         success: false,
-        message: 'We could not securely queue your report order. Please try again in a few minutes.',
+        message: 'Report orders are temporarily unavailable because the existing site email service is not configured.',
       });
     }
 
     try {
       assertAdminEmail();
-      await confirmationSender(reportOrder, orderId);
-      return res.status(202).json({
-        success: true,
+      await reportAdminSender(reportOrder, orderId, emailSender);
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: 'manual_report_order_email_failed',
         orderId,
-        message: 'Your ₹30 report order is placed. We have emailed your confirmation; the completed report will be sent only to our team.',
+        operation: 'administrator',
+        code: safeErrorCode(error),
+      }));
+      return res.status(502).json({
+        success: false,
+        message: 'We could not accept your report order because our team did not receive it. Please try again later.',
       });
-    } catch (err) {
-      console.error(`Customer confirmation email failed for order ${orderId}:`, err.message);
+    }
+
+    try {
+      await confirmationSender(reportOrder, orderId, emailSender);
       return res.status(202).json({
         success: true,
         orderId,
-        message: 'Your report order is safely queued, but the confirmation email could not be delivered. Please contact us if you need confirmation.',
-        confirmationSent: false,
+        message: 'Your ₹30 report order was received. Our team will research and prepare it manually; no report was attached to this confirmation.',
+      });
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: 'manual_report_order_email_failed',
+        orderId,
+        operation: 'customer_confirmation',
+        code: safeErrorCode(error),
+      }));
+      return res.status(502).json({
+        success: false,
+        orderId,
+        message: `Our team received your report order, but we could not send the confirmation email. Please contact us and mention order ${orderId}.`,
       });
     }
   }
@@ -203,14 +219,8 @@ function createOrderRouter(dependencies = {}) {
   `;
 
   try {
-    const transporter = makeTransporter();
-
-    // Verify connection first (catches wrong credentials immediately)
-    await transporter.verify();
-
     // Send admin notification
-    await transporter.sendMail({
-      from:        `"contactforservices" <${process.env.SMTP_USER}>`,
+    await emailSender({
       to:          process.env.ADMIN_EMAIL,
       subject:     `🆕 New Order: ${String(service).replace(/[\r\n]+/g, ' ')} — ${String(name).replace(/[\r\n]+/g, ' ')}`,
       html:        adminHtml,
@@ -218,8 +228,7 @@ function createOrderRouter(dependencies = {}) {
     });
 
     // Send user confirmation
-    await transporter.sendMail({
-      from:    `"contactforservices" <${process.env.SMTP_USER}>`,
+    await emailSender({
       to:      email,
       subject: '✅ Order Confirmed — contactforservices',
       html:    userHtml,

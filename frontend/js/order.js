@@ -72,6 +72,11 @@ function handleServiceChange(service) {
       ? 'PDF or DOCX only — max 10MB per file and 4MB total • Up to 10 files'
       : 'PDF, DOC, PPT, ZIP, images — max 10MB per file • Up to 10 files';
   }
+  if (fileInput) {
+    fileInput.accept = isReport
+      ? '.pdf,.docx'
+      : '.pdf,.doc,.docx,.ppt,.pptx,.txt,.zip,.rar,.png,.jpg,.jpeg,.xlsx,.csv';
+  }
 
   // Fix name attrs so only the active one gets submitted
   if (isTimed) {
@@ -112,7 +117,7 @@ function updatePrice() {
 
   if (FLAT_SERVICES.includes(service)) {
     priceValue.textContent = `₹${table.flat}`;
-    priceNote.textContent  = service === 'Reports' ? 'Web research and report generation · flat rate' : 'Fixed flat rate';
+    priceNote.textContent  = service === 'Reports' ? 'Manual research and preparation · flat rate' : 'Fixed flat rate';
 
   } else if (COMPLEXITY_SERVICES.includes(service)) {
     if (complexity && table[complexity] !== undefined) {
@@ -269,7 +274,7 @@ function validateForm() {
   if (COMPLEXITY_SERVICES.includes(service) && !complexitySelect?.value) return 'Please select a complexity level.';
   if (!topic)                                                          return 'Please enter the topic/title.';
   if (!desc)                                                           return 'Please describe your requirements.';
-  if (service === 'Reports' && !researchConsent?.checked) return 'Please agree to the report research and AI-processing notice.';
+  if (service === 'Reports' && !researchConsent?.checked) return 'Please agree to the manual report research and preparation notice.';
   if (service === 'Reports' && selectedFiles.some((file) => !/\.(pdf|docx)$/i.test(file.name))) {
     return 'Report references must be PDF or DOCX files.';
   }
