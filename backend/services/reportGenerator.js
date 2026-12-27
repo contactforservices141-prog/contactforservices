@@ -1,4 +1,5 @@
 const mammoth = require('mammoth');
+require('@napi-rs/canvas');
 const { PDFParse } = require('pdf-parse');
 const {
   AlignmentType,
