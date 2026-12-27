@@ -12,10 +12,13 @@ The report route reuses the site's existing email delivery configuration:
 | --- | --- | --- |
 | `ADMIN_EMAIL` | Yes | Administrator inbox for order details, original references, generated DOCX, and audit summary |
 | `RESEND_API_KEY` | Yes | Existing Resend integration used to hand off the administrator email and customer confirmation |
+| `RESEND_FROM` | Yes | Sender in `Name <orders@your-verified-domain.example>` format; the domain must be verified in Resend |
 | `OLLAMA_URL` | No | Optional self-hosted Ollama endpoint; unset means no model request and fully deterministic generation |
 | `OLLAMA_MODEL` | No | Optional Ollama model name; defaults to `llama3.2` when `OLLAMA_URL` is configured |
 
 No SMTP/Gmail, OpenAI, Brave Search, Redis, or worker credentials are required. The existing Resend email provider is the only external service used by this flow. Do not put credentials in the repository or send them in chat.
+
+Do not use Resend's `onboarding@resend.dev` test sender for customer confirmations: Resend restricts test-sender recipients, which can make real customer deliveries fail with HTTP 403. Verify a domain you control in Resend, configure its DNS records there, and set `RESEND_FROM` to an address on that verified domain in Vercel Production. The application now fails closed before generating a report if the sender configuration is missing or malformed.
 
 When configured, the optional Ollama endpoint receives only the description for a prose-polish suggestion. The original description remains in the report, and the suggestion is marked for human verification. Ollama failures fall back to the deterministic report and emit a safe diagnostic. On Vercel, the function must be able to reach the configured endpoint within the request time limit; this setting is optional and is not needed for report generation.
 

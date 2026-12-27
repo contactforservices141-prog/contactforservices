@@ -4,6 +4,7 @@ const multer     = require('multer');
 const path       = require('path');
 const { randomUUID } = require('crypto');
 const {
+  assertEmailConfiguration,
   assertAdminEmail,
   escapeHtml,
   sendAutomatedReportOrderToAdmin,
@@ -112,6 +113,21 @@ function createOrderRouter(dependencies = {}) {
       })),
     };
 
+    try {
+      assertEmailConfiguration();
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: 'automated_report_order_failed',
+        orderId,
+        operation: 'configuration',
+        code: safeErrorCode(error),
+      }));
+      return res.status(503).json({
+        success: false,
+        message: 'Report orders are temporarily unavailable because email delivery is not configured correctly. Please try again later.',
+      });
+    }
+
     let report;
     try {
       report = await generateReport(reportOrder, orderId);
@@ -128,15 +144,6 @@ function createOrderRouter(dependencies = {}) {
         message: isInvalidInput
           ? 'We could not read one of the reference files. Please check the file and try again.'
           : 'Automated report preparation is temporarily unavailable. Please try again later.',
-      });
-    }
-
-    const missingConfig = ['ADMIN_EMAIL', 'RESEND_API_KEY'].filter((key) => !process.env[key]);
-    if (missingConfig.length) {
-      console.error(JSON.stringify({ event: 'automated_report_order_failed', orderId, operation: 'configuration' }));
-      return res.status(503).json({
-        success: false,
-        message: 'Report orders are temporarily unavailable because the existing site email service is not configured.',
       });
     }
 

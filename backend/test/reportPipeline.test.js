@@ -11,15 +11,17 @@ const {
   TableCell,
   TableRow,
 } = require('docx');
+const { sendEmail } = require('../services/mailer');
 const orderRouter = require('../routes/order');
 const { getPrice } = orderRouter;
 
-const mailEnvironmentKeys = ['ADMIN_EMAIL', 'RESEND_API_KEY', 'OLLAMA_URL', 'OLLAMA_MODEL'];
+const mailEnvironmentKeys = ['ADMIN_EMAIL', 'RESEND_API_KEY', 'RESEND_FROM', 'OLLAMA_URL', 'OLLAMA_MODEL'];
 
 function withMailEnvironment(t) {
   const previous = Object.fromEntries(mailEnvironmentKeys.map((key) => [key, process.env[key]]));
   process.env.ADMIN_EMAIL = 'admin@example.com';
   process.env.RESEND_API_KEY = 'test-resend-key';
+  process.env.RESEND_FROM = 'Contact for Services <orders@example.com>';
   delete process.env.OLLAMA_URL;
   delete process.env.OLLAMA_MODEL;
   t.after(() => {
@@ -254,6 +256,45 @@ test('report order rejects missing consent and invalid email without sending mai
   assert.equal(invalidEmail.status, 400);
   assert.equal((await invalidEmail.json()).success, false);
   assert.equal(events.length, 0);
+});
+
+test('report order fails before generation when the Resend sender is not configured', async (t) => {
+  withMailEnvironment(t);
+  delete process.env.RESEND_FROM;
+  const { events, sendEmail } = createMockEmailSender();
+  let generated = false;
+  const endpoint = await startOrderServer(t, {
+    sendEmail,
+    generateReport: async () => {
+      generated = true;
+      throw new Error('generation should not run');
+    },
+  });
+
+  const response = await fetch(endpoint, { method: 'POST', body: orderForm() });
+  const result = await response.json();
+
+  assert.equal(response.status, 503);
+  assert.equal(result.success, false);
+  assert.match(result.message, /email delivery is not configured correctly/i);
+  assert.equal(generated, false);
+  assert.equal(events.length, 0);
+});
+
+test('Resend uses the configured verified sender address', async (t) => {
+  withMailEnvironment(t);
+  const originalFetch = global.fetch;
+  let requestBody;
+  global.fetch = async (_url, options) => {
+    requestBody = JSON.parse(options.body);
+    return { ok: true, status: 200 };
+  };
+  t.after(() => { global.fetch = originalFetch; });
+
+  await sendEmail({ to: 'customer@example.com', subject: 'Test', html: '<p>Test</p>' });
+
+  assert.equal(requestBody.from, 'Contact for Services <orders@example.com>');
+  assert.deepEqual(requestBody.to, ['customer@example.com']);
 });
 
 test('report order rejects unsupported and oversized references without sending mail', async (t) => {

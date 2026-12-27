@@ -1,5 +1,4 @@
 const RESEND_EMAIL_ENDPOINT = 'https://api.resend.com/emails';
-const RESEND_FROM = 'contactforservices <onboarding@resend.dev>';
 
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -11,12 +10,33 @@ function escapeHtml(value = '') {
   })[character]);
 }
 
+function getResendFrom() {
+  const from = process.env.RESEND_FROM?.trim();
+  const address = from?.match(/<([^<>]+)>$/)?.[1] || from;
+  if (!from || /[\r\n]/.test(from) || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(address)) {
+    const error = new Error('Email sender is not configured with a valid address.');
+    error.code = from ? 'INVALID_RESEND_FROM' : 'EMAIL_NOT_CONFIGURED';
+    throw error;
+  }
+  return from;
+}
+
+function assertEmailConfiguration() {
+  if (!process.env.ADMIN_EMAIL?.trim() || !process.env.RESEND_API_KEY?.trim()) {
+    const error = new Error('Email delivery is not configured.');
+    error.code = 'EMAIL_NOT_CONFIGURED';
+    throw error;
+  }
+  getResendFrom();
+}
+
 async function sendEmail({ to, subject, html, attachments = [] }) {
   if (!process.env.RESEND_API_KEY) {
     const error = new Error('Email is not configured.');
     error.code = 'EMAIL_NOT_CONFIGURED';
     throw error;
   }
+  const from = getResendFrom();
 
   let response;
   try {
@@ -27,7 +47,7 @@ async function sendEmail({ to, subject, html, attachments = [] }) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: RESEND_FROM,
+        from,
         to: Array.isArray(to) ? to : [to],
         subject,
         html,
@@ -120,6 +140,7 @@ async function sendAutomatedReportOrderToAdmin(order, orderId, report, emailSend
 }
 
 module.exports = {
+  assertEmailConfiguration,
   assertAdminEmail,
   escapeHtml,
   sendEmail,
